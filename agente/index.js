@@ -55,16 +55,18 @@ const enviar = (conversa, texto, privado = false) =>
 const passarParaHumano = conversa =>
   chatwoot('POST', `/conversations/${conversa}/toggle_status`, { status: 'open' });
 
+// O Chatwoot não deixa robôs lerem o histórico pela API, então guardamos aqui
+// as mensagens que chegam pelo webhook (as últimas 20 de cada conversa).
+const conversas = new Map();
+function guardar(conversa, role, texto) {
+  const msgs = conversas.get(conversa) || [];
+  if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + texto;
+  else msgs.push({ role, content: texto });
+  while (msgs.length > 20) msgs.shift();
+  conversas.set(conversa, msgs);
+}
 async function historico(conversa) {
-  const r = await chatwoot('GET', `/conversations/${conversa}/messages`);
-  const lista = (r.payload || r || []).filter(m => !m.private && m.content && (m.message_type === 0 || m.message_type === 1))
-    .sort((a, b) => a.created_at - b.created_at).slice(-20);
-  const msgs = [];
-  for (const m of lista) {
-    const role = m.message_type === 0 ? 'user' : 'assistant';
-    if (msgs.length && msgs[msgs.length - 1].role === role) msgs[msgs.length - 1].content += '\n' + m.content;
-    else msgs.push({ role, content: m.content });
-  }
+  const msgs = (conversas.get(conversa) || []).map(m => ({ ...m }));
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   return msgs;
 }
@@ -117,7 +119,7 @@ const OPCOES = {
 function responderSemIA(msgs, primeira) {
   const t = msgs[msgs.length - 1].content.trim().split('\n').pop().trim().toLowerCase(); // só a última mensagem do cliente
   if (primeira) return { resposta: `Oi! Sou o assistente virtual da ${cfg.empresa} 🤖\n\n${MENU}`, humano: false };
-  const n = (t.match(/^\s*([1-5])\b/) || [])[1];
+  const n = (t.match(/^\s*([0-6])\b/) || [])[1];
   if (n === '6' || (!n && /pre[çc]o|valor|quanto|plano|mensalidade/.test(t))) return { resposta: PLANOS, humano: false };
   if (n === '5' || /or[çc]amento|contratar|comprar|fechar|assinar|atendente|humano|pessoa/.test(t))
     return { resposta: `Certo! Vou chamar o ${cfg.dono}, ele te responde por aqui${cfg.horarioAtendimento ? ' (atendimento: ' + cfg.horarioAtendimento + ')' : ''}.`, humano: true, resumo: n === '5' ? 'Pediu para falar com você.' : 'Perguntou preço/quer contratar: ' + t.slice(0, 80) };
@@ -159,10 +161,11 @@ async function atender(conversa) {
 }
 
 function aoReceber(evento) {
-  // Só mensagens recebidas do cliente, em conversas que ainda estão com o robô ("pending").
-  if (evento.event !== 'message_created' || evento.message_type !== 'incoming') return;
-  if (evento.private) return;
+  if (evento.event !== 'message_created' || evento.private) return;
   const conversa = evento.conversation?.id;
+  if (conversa && evento.content) guardar(conversa, evento.message_type === 'incoming' ? 'user' : 'assistant', evento.content);
+  // Só responde mensagens do cliente, em conversas que ainda estão com o robô ("pending").
+  if (evento.message_type !== 'incoming') return;
   if (!conversa || evento.conversation?.status !== 'pending') return;
   clearTimeout(pendentes.get(conversa));
   pendentes.set(conversa, setTimeout(() => atender(conversa), ESPERA));
