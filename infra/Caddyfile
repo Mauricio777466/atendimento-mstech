@@ -1,0 +1,8 @@
+# Caddy pede e renova o certificado https sozinho (Let's Encrypt).
+{$DOMINIO} {
+	# Webhook do robô: o Chatwoot avisa o agente por aqui.
+	handle_path /robo/* {
+		reverse_proxy agente:3005
+	}
+	reverse_proxy rails:3000
+}

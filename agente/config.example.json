@@ -1,0 +1,11 @@
+{
+  "porta": 3005,
+  "chatwootUrl": "https://chat.mstechsolucoes.com.br",
+  "chatwootAccountId": 1,
+  "modelo": "claude-haiku-5-5",
+  "dono": "Maurício",
+  "empresa": "MS Tech Soluções",
+  "esperaAgruparSeg": 4,
+  "maxRespostasPorConversa": 30,
+  "horarioAtendimento": "segunda a sexta, das 8h às 18h (alguns sábados, com aviso)"
+}
