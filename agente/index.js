@@ -92,7 +92,22 @@ const MENU = `Escolha uma opção (responda só o número):
 2️⃣ Caixa Rápido (autoatendimento com PIX)
 3️⃣ Site para a minha loja (prévia grátis)
 4️⃣ Quero ser revendedor
-5️⃣ Falar com o ${cfg.dono}`;
+5️⃣ Falar com o ${cfg.dono}
+6️⃣ Planos e preços`;
+const PLANOS = `💰 *Planos do Gestão Comercial*
+
+*Mensal* — R$ 60/mês (sem fidelidade)
+*Anual com fidelidade* — R$ 600/ano (sai R$ 50/mês, *2 meses grátis*)
+
+➕ *Adicionais (por mês):*
+☁️ Aplicativo em nuvem (vendas e estoque no celular) — + R$ 20
+📢 Aplicativo de anúncios (catálogo online da loja) — + R$ 30
+
+⭐ *Pacote completo* (sistema + nuvem + anúncios):
+• Mensal: R$ 110/mês
+• Anual com fidelidade: R$ 1.100/ano (sai R$ 91,67/mês, *economia de R$ 220*)
+
+Teste grátis por 7 dias, sem cartão. Quer contratar? Responda 5 que o ${cfg.dono} te atende.`;
 const OPCOES = {
   '1': 'O Gestão Comercial junta caixa, estoque, fiado e financeiro no mesmo sistema, funciona mesmo sem internet e mostra as vendas no seu celular. Você pode testar grátis por 7 dias, sem cartão: https://mstechsolucoes.com.br',
   '2': 'O Caixa Rápido é o autoatendimento: o cliente passa os produtos e paga sozinho no PIX ou cartão, e a venda cai direto no Gestão Comercial. Ótimo para acabar com a fila nos horários de pico.',
@@ -103,7 +118,8 @@ function responderSemIA(msgs, primeira) {
   const t = msgs[msgs.length - 1].content.trim().split('\n').pop().trim().toLowerCase(); // só a última mensagem do cliente
   if (primeira) return { resposta: `Oi! Sou o assistente virtual da ${cfg.empresa} 🤖\n\n${MENU}`, humano: false };
   const n = (t.match(/^\s*([1-5])\b/) || [])[1];
-  if (n === '5' || /pre[çc]o|valor|quanto|or[çc]amento|contratar|comprar|atendente|humano|pessoa/.test(t))
+  if (n === '6' || (!n && /pre[çc]o|valor|quanto|plano|mensalidade/.test(t))) return { resposta: PLANOS, humano: false };
+  if (n === '5' || /or[çc]amento|contratar|comprar|fechar|assinar|atendente|humano|pessoa/.test(t))
     return { resposta: `Certo! Vou chamar o ${cfg.dono}, ele te responde por aqui${cfg.horarioAtendimento ? ' (atendimento: ' + cfg.horarioAtendimento + ')' : ''}.`, humano: true, resumo: n === '5' ? 'Pediu para falar com você.' : 'Perguntou preço/quer contratar: ' + t.slice(0, 80) };
   if (OPCOES[n]) return { resposta: `${OPCOES[n]}\n\nQuer falar com o ${cfg.dono}? Responda 5. Para ver o menu de novo, responda 0.`, humano: false };
   return { resposta: MENU, humano: false };
