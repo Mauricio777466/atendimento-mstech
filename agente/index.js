@@ -89,13 +89,37 @@ async function pensar(msgs) {
 }
 
 // ---------- Modo sem IA (menu) ----------
-const MENU = `Escolha uma opção (responda só o número):
-1️⃣ Gestão Comercial (caixa, estoque e financeiro)
-2️⃣ Caixa Rápido (autoatendimento com PIX)
-3️⃣ Site para a minha loja (prévia grátis)
+const MENU = `Como posso te ajudar? Responda com o número ou escreva sua dúvida 👇
+
+1️⃣ Sistema de caixa e estoque
+2️⃣ Autoatendimento com PIX
+3️⃣ Site para a sua loja (prévia grátis)
 4️⃣ Quero ser revendedor
 5️⃣ Falar com o ${cfg.dono}
 6️⃣ Planos e preços`;
+const OPCOES = {
+  '1': `🧾 *Gestão Comercial*
+✅ Caixa, estoque, fiado e financeiro num só lugar
+✅ Funciona mesmo sem internet
+✅ Vendas do dia direto no seu celular
+
+🎁 Teste grátis por 7 dias, sem cartão: https://mstechsolucoes.com.br`,
+  '2': `⚡ *Caixa Rápido* (autoatendimento)
+✅ O cliente passa os produtos e paga sozinho no PIX ou cartão
+✅ A venda cai direto no Gestão Comercial
+✅ Acaba com a fila nos horários de pico`,
+  '3': `🌐 *Site para a sua loja*
+✅ Catálogo com fotos e preços
+✅ Pedido chega direto no seu WhatsApp
+✅ Aparece no Google
+
+👀 Veja grátis como ficaria o seu: https://previa.mstechsolucoes.com.br`,
+  '4': `🤝 *Seja revendedor MS Tech*
+✅ Você instala e atende as lojas da sua cidade
+✅ A MS Tech cuida do sistema, atualizações e nuvem
+
+📝 Faça sua ficha em https://mstechsolucoes.com.br (seção "Seja um revendedor")`
+};
 const PLANOS = `💰 *Planos do Gestão Comercial*
 
 *Mensal* — R$ 60/mês (sem fidelidade)
@@ -116,15 +140,29 @@ const OPCOES = {
   '3': 'Fazemos o site da sua loja com catálogo e pedido direto no WhatsApp. Veja grátis como ficaria: https://previa.mstechsolucoes.com.br',
   '4': 'Você instala e atende as lojas da sua cidade e a MS Tech cuida do sistema, das atualizações e da nuvem. Faça sua ficha em https://mstechsolucoes.com.br (seção "Seja um revendedor").'
 };
+// Palavras que o cliente pode escrever em vez do número (a ordem importa).
+const PALAVRAS = [
+  ['5', /atendente|humano|pessoa|falar com|or[çc]amento|contratar|comprar|fechar|assinar|quero (o|um|esse)|(?<!re)vendedor|ligar|me liga/],
+  ['6', /pre[çc]o|valor|quanto|plano|mensalidade|custa|pagar por m[eê]s|anual|desconto|promo[çc]/],
+  ['2', /caixa r[aá]pido|autoatendimento|auto atendimento|self|totem|fila/],
+  ['4', /revend|parceir|representa|trabalhar com voc/],
+  ['3', /site|loja virtual|cat[aá]logo|pr[eé]via|p[aá]gina|instagram|vender online|internet/],
+  ['1', /estoque|caixa|gest[aã]o|sistema|fiado|financeiro|pdv|nota|venda|mercad|loja|com[eé]rcio|controle/],
+  ['0', /menu|op[çc](ão|ao|ões|oes)|in[ií]cio|voltar/],
+];
 function responderSemIA(msgs, primeira) {
   const t = msgs[msgs.length - 1].content.trim().split('\n').pop().trim().toLowerCase(); // só a última mensagem do cliente
-  if (primeira) return { resposta: `Oi! Sou o assistente virtual da ${cfg.empresa} 🤖\n\n${MENU}`, humano: false };
-  const n = (t.match(/^\s*([0-6])\b/) || [])[1];
-  if (n === '6' || (!n && /pre[çc]o|valor|quanto|plano|mensalidade/.test(t))) return { resposta: PLANOS, humano: false };
-  if (n === '5' || /or[çc]amento|contratar|comprar|fechar|assinar|atendente|humano|pessoa/.test(t))
-    return { resposta: `Certo! Vou chamar o ${cfg.dono}, ele te responde por aqui${cfg.horarioAtendimento ? ' (atendimento: ' + cfg.horarioAtendimento + ')' : ''}.`, humano: true, resumo: n === '5' ? 'Pediu para falar com você.' : 'Perguntou preço/quer contratar: ' + t.slice(0, 80) };
-  if (OPCOES[n]) return { resposta: `${OPCOES[n]}\n\nQuer falar com o ${cfg.dono}? Responda 5. Para ver o menu de novo, responda 0.`, humano: false };
-  return { resposta: MENU, humano: false };
+  const oi = primeira ? `Olá! 👋 Aqui é o assistente virtual da *${cfg.empresa}*.\n\n` : '';
+  let n = (t.match(/^\s*([0-6])\s*$/) || t.match(/^\s*([0-6])\b/) || [])[1];
+  if (!n) n = (PALAVRAS.find(([, re]) => re.test(t)) || [])[0];
+  if (/^(obrigad|valeu|vlw|brigad|show|beleza|blz|ok|t[aá] bom|certo)/.test(t) && !n)
+    return { resposta: `Por nada! 😊 Se precisar, é só chamar. Para ver as opções de novo, responda 0.`, humano: false };
+  if (n === '6') return { resposta: oi + PLANOS, humano: false };
+  if (n === '5')
+    return { resposta: `${oi}Certo! Vou chamar o ${cfg.dono}, ele te responde por aqui${cfg.horarioAtendimento ? ' (atendimento: ' + cfg.horarioAtendimento + ')' : ''}.`, humano: true, resumo: /^\s*5\s*$/.test(t) ? 'Pediu para falar com você.' : 'Quer falar com você / contratar: "' + t.slice(0, 80) + '"' };
+  if (OPCOES[n]) return { resposta: `${oi}${OPCOES[n]}\n\n👉 Responda *5* para falar com o ${cfg.dono} ou *0* para ver as opções.`, humano: false };
+  if (n === '0' || primeira) return { resposta: oi + MENU, humano: false };
+  return { resposta: `Não entendi muito bem 😅\n\n${MENU}`, humano: false };
 }
 
 // ---------- Atendimento ----------
