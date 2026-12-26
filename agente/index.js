@@ -14,7 +14,8 @@ if (process.env.CHATWOOT_URL) cfg.chatwootUrl = process.env.CHATWOOT_URL;
 if (process.env.CHATWOOT_ACCOUNT_ID) cfg.chatwootAccountId = Number(process.env.CHATWOOT_ACCOUNT_ID);
 cfg.anthropicApiKey = process.env.ANTHROPIC_API_KEY;
 cfg.segredoWebhook = process.env.WEBHOOK_SEGREDO;
-for (const k of ['CHATWOOT_BOT_TOKEN', 'ANTHROPIC_API_KEY', 'WEBHOOK_SEGREDO'])
+const COM_IA = !!process.env.ANTHROPIC_API_KEY; // sem chave: robô de menu, sem custo
+for (const k of ['CHATWOOT_BOT_TOKEN', 'WEBHOOK_SEGREDO'])
   if (!process.env[k]) { console.error(`Falta a variável de ambiente ${k} (veja o README).`); process.exit(1); }
 const CONHECIMENTO = fs.readFileSync(path.join(__dirname, 'conhecimento.md'), 'utf8');
 const ESPERA = (cfg.esperaAgruparSeg ?? 4) * 1000;
@@ -85,6 +86,29 @@ async function pensar(msgs) {
   return { resposta: texto.replace(/[{}"]/g, '').slice(0, 600), humano: false };
 }
 
+// ---------- Modo sem IA (menu) ----------
+const MENU = `Escolha uma opção (responda só o número):
+1️⃣ Gestão Comercial (caixa, estoque e financeiro)
+2️⃣ Caixa Rápido (autoatendimento com PIX)
+3️⃣ Site para a minha loja (prévia grátis)
+4️⃣ Quero ser revendedor
+5️⃣ Falar com o ${cfg.dono}`;
+const OPCOES = {
+  '1': 'O Gestão Comercial junta caixa, estoque, fiado e financeiro no mesmo sistema, funciona mesmo sem internet e mostra as vendas no seu celular. Você pode testar grátis por 7 dias, sem cartão: https://mstechsolucoes.com.br',
+  '2': 'O Caixa Rápido é o autoatendimento: o cliente passa os produtos e paga sozinho no PIX ou cartão, e a venda cai direto no Gestão Comercial. Ótimo para acabar com a fila nos horários de pico.',
+  '3': 'Fazemos o site da sua loja com catálogo e pedido direto no WhatsApp. Veja grátis como ficaria: https://previa.mstechsolucoes.com.br',
+  '4': 'Você instala e atende as lojas da sua cidade e a MS Tech cuida do sistema, das atualizações e da nuvem. Faça sua ficha em https://mstechsolucoes.com.br (seção "Seja um revendedor").'
+};
+function responderSemIA(msgs, primeira) {
+  const t = msgs[msgs.length - 1].content.trim().split('\n').pop().trim().toLowerCase(); // só a última mensagem do cliente
+  if (primeira) return { resposta: `Oi! Sou o assistente virtual da ${cfg.empresa} 🤖\n\n${MENU}`, humano: false };
+  const n = (t.match(/^\s*([1-5])\b/) || [])[1];
+  if (n === '5' || /pre[çc]o|valor|quanto|or[çc]amento|contratar|comprar|atendente|humano|pessoa/.test(t))
+    return { resposta: `Certo! Vou chamar o ${cfg.dono}, ele te responde por aqui${cfg.horarioAtendimento ? ' (atendimento: ' + cfg.horarioAtendimento + ')' : ''}.`, humano: true, resumo: n === '5' ? 'Pediu para falar com você.' : 'Perguntou preço/quer contratar: ' + t.slice(0, 80) };
+  if (OPCOES[n]) return { resposta: `${OPCOES[n]}\n\nQuer falar com o ${cfg.dono}? Responda 5. Para ver o menu de novo, responda 0.`, humano: false };
+  return { resposta: MENU, humano: false };
+}
+
 // ---------- Atendimento ----------
 const pendentes = new Map();       // conversa -> timer (agrupa mensagens seguidas)
 const respostas = new Map();       // conversa -> quantas respostas o agente já deu
@@ -101,10 +125,11 @@ async function atender(conversa) {
     }
     const msgs = await historico(conversa);
     if (!msgs.length) return;
-    if (n === 1) msgs[0].content = '[primeira mensagem desta conversa]\n' + msgs[0].content;
+    if (n === 1 && COM_IA) msgs[0].content = '[primeira mensagem desta conversa]\n' + msgs[0].content;
     const ultima = msgs[msgs.length - 1].content.toLowerCase();
     const pediuHumano = /\b(atendente|humano|pessoa|falar com (o|a) (mauri|dono|respons))/.test(ultima);
-    const r = pediuHumano ? { resposta: `Claro! Vou chamar o ${cfg.dono}, ele já te responde por aqui.`, humano: true, resumo: 'Pediu para falar com uma pessoa.' } : await pensar(msgs);
+    const r = pediuHumano ? { resposta: `Claro! Vou chamar o ${cfg.dono}, ele já te responde por aqui.`, humano: true, resumo: 'Pediu para falar com uma pessoa.' }
+      : COM_IA ? await pensar(msgs) : responderSemIA(msgs, n === 1);
     await enviar(conversa, r.resposta);
     if (r.humano) {
       await enviar(conversa, `🔥 Para o ${cfg.dono}: ${r.resumo || 'cliente quer falar com você'}`, true);
@@ -138,6 +163,6 @@ http.createServer((req, res) => {
     res.end('ok');
     try { aoReceber(JSON.parse(corpo)); } catch (e) { log('webhook inválido:', e.message); }
   });
-}).listen(cfg.porta, cfg.escuta || '0.0.0.0', () => log(`Agente MS Tech ouvindo na porta ${cfg.porta}`));
+}).listen(cfg.porta, cfg.escuta || '0.0.0.0', () => log(`Agente MS Tech ouvindo na porta ${cfg.porta} · modo ${COM_IA ? 'IA (Claude)' : 'menu, sem IA'}`));
 
 module.exports = { aoReceber, pensar, SISTEMA }; // para testes
