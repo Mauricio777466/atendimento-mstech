@@ -134,12 +134,6 @@ const PLANOS = `💰 *Planos do Gestão Comercial*
 • Anual com fidelidade: R$ 1.100/ano (sai R$ 91,67/mês, *economia de R$ 220*)
 
 Teste grátis por 7 dias, sem cartão. Quer contratar? Responda 5 que o ${cfg.dono} te atende.`;
-const OPCOES = {
-  '1': 'O Gestão Comercial junta caixa, estoque, fiado e financeiro no mesmo sistema, funciona mesmo sem internet e mostra as vendas no seu celular. Você pode testar grátis por 7 dias, sem cartão: https://mstechsolucoes.com.br',
-  '2': 'O Caixa Rápido é o autoatendimento: o cliente passa os produtos e paga sozinho no PIX ou cartão, e a venda cai direto no Gestão Comercial. Ótimo para acabar com a fila nos horários de pico.',
-  '3': 'Fazemos o site da sua loja com catálogo e pedido direto no WhatsApp. Veja grátis como ficaria: https://previa.mstechsolucoes.com.br',
-  '4': 'Você instala e atende as lojas da sua cidade e a MS Tech cuida do sistema, das atualizações e da nuvem. Faça sua ficha em https://mstechsolucoes.com.br (seção "Seja um revendedor").'
-};
 // Palavras que o cliente pode escrever em vez do número (a ordem importa).
 const PALAVRAS = [
   ['5', /atendente|humano|pessoa|falar com|or[çc]amento|contratar|comprar|fechar|assinar|quero (o|um|esse)|(?<!re)vendedor|ligar|me liga/],
